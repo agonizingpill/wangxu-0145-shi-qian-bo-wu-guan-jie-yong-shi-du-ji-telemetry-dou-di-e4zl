@@ -26,6 +26,8 @@ def parser():
     call.add_argument("--request-key")
     ls = commands.add_parser("commands", help="List operations for a role")
     ls.add_argument("--role", choices=auth.ROLES, default="viewer")
+    commands.add_parser("transfer-seed", help="Install the 甲乙丙丁 hall-transfer scenario")
+    commands.add_parser("transfer-demo", help="Replay the full hall-transfer narrative in a store")
     for name, help_text in (("monitor", "Run a background operation"), ("health", "Check a background process")):
         runner = commands.add_parser(name, help=help_text)
         runner.add_argument("service", choices=services.JOBS)
@@ -58,6 +60,16 @@ def main(argv=None):
             outcome = {"commands": dispatch.list_for(args.role)}
         elif args.action == "seed":
             outcome = seed(args.database)
+        elif args.action == "transfer-seed":
+            from domain import transfer_scenario
+            with storage.transaction(args.database) as conn:
+                from domain.seed import seed as base_seed
+                base_seed(conn)
+                result = transfer_scenario.seed_transfer(conn)
+            outcome = {"status": "seeded", "scenario": "wangxu-0145-transfer", "result": result}
+        elif args.action == "transfer-demo":
+            from domain.transfer_scenario import run_narrative
+            outcome = run_narrative(args.database)
         elif args.action == "demo":
             outcome = demo()
         elif args.action == "health":

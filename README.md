@@ -40,3 +40,20 @@ python3 -m app call read-cabinet-humidity --body '{"roster": "preservation-jade"
 ```
 
 确认数据的在线传播时，查询 `inspect-rh` 可读取持久化回执。
+
+## 转厅订位与展柜档案（甲乙丙丁）
+
+原展厅漏水后，系统按整轮实测中位湿度为甲、乙、丙三柜在西厅（恒湿 52%）、东厅（恒湿 60%）各两个柜位中订位：甲 52 只进西厅，丙 60 只进东厅，乙两段读数 54/58 的整轮中位在两种段序下均为 56%，与两厅都恰差 4 个百分点（边界允许）。默认首配为甲→西厅 1 位、乙→西厅 2 位、丙→东厅 1 位；按柜号查 `inspect-cabinet-archive`（中文命令 `展柜档案`）即可得到柜湿与预订展厅，签收后档案现址更新为接收厅，随柜湿度计仍用原借单登记。
+
+晚到的丁柜（恒 55%，只适配乙所订的西厅）在乙未签收时触发最小移动重排，让四柜全部进厅（乙改东厅与丙共用押运员，丁进西厅与甲同厅拼残卷）；乙已签收则锁定原厅，丁进入等候队列。两名馆员并发提交乙的签收单或断线重试，都只收敛到一张签收单、一次占位。80 次乙柜档案连查契约要求至少 76 次在 6 毫秒内返回（中位湿度物化、主键点查）。
+
+```sh
+python3 -m app transfer-seed     # 装配标准甲乙丙丁场景（幂等）
+python3 -m app transfer-demo     # 临时库重放完整叙事并输出核验 JSON
+python3 -m app call inspect-cabinet-archive --body '{"cabinet": "乙"}' --role viewer
+python3 -m app call plan-cabinet-transfer --body '{"cabinets":["cabinet-jia","cabinet-yi","cabinet-bing"]}'
+python3 -m app call 丁柜晚到 --body '{"cabinet": "cabinet-ding"}' --role operator
+python3 -m app call 签收转厅 --body '{"cabinet": "乙"}' --role operator --request-key sign-yi-1
+```
+
+完整口径、命令与字段见 [转厅业务说明](docs/transfer.md) 与 [请求字段和参照关系](docs/commands-and-fields.md)；验收测试见 `tests/test_transfer.py`。
